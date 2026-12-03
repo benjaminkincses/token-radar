@@ -24,6 +24,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 
 /** The scorer's own caps (reference/gate.json): the text cap shapes the bytes, the rest refuse. */
 const TEXT_MAX_BYTES = 65_536;
+const DOSSIER_MAX_BYTES = 1_572_864;
 const SCREENSHOT_CAPS = { max: 4, max_bytes: 524_288 };
 const IMAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
 
@@ -84,7 +85,15 @@ for (const name of shots) {
 }
 
 // The dossier is written last: the scorer rebuilds it from this /output and compares bytes.
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
+const dossier = buildDossier(out, {
+  text_max_bytes: TEXT_MAX_BYTES,
+  screenshots: SCREENSHOT_CAPS,
+  dashboard: { max_files: 400, max_bytes: 4_194_304 },
+});
+if (dossier.byteLength > DOSSIER_MAX_BYTES) {
+  throw new Error(`dossier.json is ${dossier.byteLength} bytes. The competition limit is ${DOSSIER_MAX_BYTES}.`);
+}
+writeFileSync(join(out, 'dossier.json'), dossier);
 
 process.stdout.write(
   `token radar (${radar.model_version}): ${snapshot.protocols.length} protocols, ${board.length} rows scored (${radar.rows.filter((row) => row.watchlist).length} on the watchlist, ${radar.early_size} early, ${radar.live_size} live set aside)\n` +
